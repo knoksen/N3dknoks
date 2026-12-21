@@ -1,7 +1,7 @@
-﻿{
+{
   "name": "norge-i-3d",
-  "version": "1.0.0",
-  "description": "Norge i 3D â€“ Detaljert Arkitektur & BIM",
+  "version": "1.0.1",
+  "description": "Norge i 3D - Detaljert Arkitektur & BIM",
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
@@ -51,4 +51,3 @@
     ]
   }
 }
-
