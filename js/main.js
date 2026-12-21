@@ -10,6 +10,9 @@ import { createSectionBox } from './scene/sectionBox.js';
 import { createMeasureTool } from './scene/measureTool.js';
 import { createBimInspector } from './ui/bimInspector.js';
 import { createRoleplay } from './ui/roleplay.js';
+import { createPersistence } from './ui/persistence.js';
+
+const persistence = createPersistence();
 
 const scene = new THREE.Scene();
 const climateEffects = createClimateEffects(scene);
@@ -65,7 +68,8 @@ function clearAll() {
 const helpers = { mat, addBox, addCyl, addCone, addGround };
 
 let activeB = buildings[0];
-let activeTab = 'overview';
+const validTabs = new Set(['overview', 'struct', 'energy', 'research', 'documents']);
+let activeTab = validTabs.has(persistence.getSetting('activeTab')) ? persistence.getSetting('activeTab') : 'overview';
 let activeHotspot = null;
 let activeProjectKey = `building:${activeB.id}`;
 let isInside = false;
@@ -73,7 +77,7 @@ let isCustom = false;
 let customModelRoot = null;
 let walkMode = false;
 let walkEyeHeight = 3.5;
-let hotspotsEnabled = true;
+let hotspotsEnabled = persistence.getSetting('hotspotsEnabled', true) !== false;
 const projectData = new Map();
 const walkKeys = new Set();
 const walkKeyDirections = new Map([
@@ -82,8 +86,9 @@ const walkKeyDirections = new Map([
   ['a', 'left'], ['arrowleft', 'left'],
   ['d', 'right'], ['arrowright', 'right']
 ]);
-let windSpeed = 16;
-let snowDepth = 45;
+const clampSetting = (value, min, max, fallback) => (Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback);
+let windSpeed = clampSetting(persistence.getSetting('windSpeed'), 0, 40, 16);
+let snowDepth = clampSetting(persistence.getSetting('snowDepth'), 0, 200, 45);
 let customCamPos = new THREE.Vector3(35, 22, 35);
 let customCamTarget = new THREE.Vector3(0, 8, 0);
 let camGoalPos = null, camGoalTarget = null;
@@ -215,7 +220,7 @@ function renderTab() {
 function getActiveProject() {
   let project = projectData.get(activeProjectKey);
   if (!project) {
-    project = { notes: '', documents: [] };
+    project = { notes: persistence.getNotes(activeProjectKey), documents: [] };
     projectData.set(activeProjectKey, project);
   }
   return project;
@@ -290,7 +295,11 @@ function renderDocumentsTab() {
   notesInput.id = 'project-notes';
   notesInput.placeholder = 'Skriv notater knyttet til denne modellen …';
   notesInput.value = project.notes;
-  notesInput.addEventListener('input', () => { project.notes = notesInput.value; });
+  const projectKey = activeProjectKey;
+  notesInput.addEventListener('input', () => {
+    project.notes = notesInput.value;
+    persistence.setNotes(projectKey, notesInput.value);
+  });
   notes.append(notesLabel, notesInput);
   section.append(notes);
 
@@ -533,6 +542,7 @@ function createClimateSimulatorPanel() {
     format: value => `${value} m/s`,
     onInput: value => {
       windSpeed = value;
+      persistence.setSetting('windSpeed', value);
       updateClimateScene();
       updateCalculation();
     }
@@ -547,6 +557,7 @@ function createClimateSimulatorPanel() {
     format: value => `${value} cm`,
     onInput: value => {
       snowDepth = value;
+      persistence.setSetting('snowDepth', value);
       updateClimateScene();
       updateCalculation();
     }
@@ -735,6 +746,7 @@ function loadBuilding(b, instant = false) {
   customModelRoot = null;
   activeB = b;
   activeProjectKey = `building:${b.id}`;
+  persistence.setSetting('lastBuildingId', b.id);
   roleplay.setVisible(b.id === 'nidaros');
   activeHotspot = null;
   clearAll();
@@ -834,8 +846,14 @@ walkToggle.addEventListener('click', () => setWalkMode(!walkMode));
 window.addEventListener('keydown', handleWalkKeyDown, true);
 window.addEventListener('keyup', handleWalkKeyUp, true);
 window.addEventListener('blur', () => walkKeys.clear());
+function syncHotspotToggle() {
+  hotspotToggle.textContent = `Hotspots: ${hotspotsEnabled ? 'På' : 'Av'}`;
+  hotspotToggle.classList.toggle('active', hotspotsEnabled);
+  hotspotToggle.setAttribute('aria-pressed', String(hotspotsEnabled));
+}
 hotspotToggle.onclick = () => {
   hotspotsEnabled = !hotspotsEnabled;
+  persistence.setSetting('hotspotsEnabled', hotspotsEnabled);
   hotspotToggle.textContent = `Hotspots: ${hotspotsEnabled ? 'På' : 'Av'}`;
   hotspotToggle.classList.toggle('active', hotspotsEnabled);
   hotspotToggle.setAttribute('aria-pressed', String(hotspotsEnabled));
@@ -843,7 +861,7 @@ hotspotToggle.onclick = () => {
   renderer.domElement.style.cursor = '';
   hideHotspotTooltip();
 };
-document.querySelectorAll('.tab-btn').forEach(btn => { btn.onclick = () => { activeTab = btn.dataset.tab; renderTab(); }; });
+document.querySelectorAll('.tab-btn').forEach(btn => { btn.onclick = () => { activeTab = btn.dataset.tab; persistence.setSetting('activeTab', activeTab); renderTab(); }; });
 document.getElementById('document-preview-close').addEventListener('click', () => previewDialog.close());
 previewDialog.addEventListener('click', event => {
   if (event.target === previewDialog) previewDialog.close();
@@ -857,8 +875,10 @@ const timePresets = [
   { label: 'Kveldssol', bg: 0x1b2838, sunInt: 2.3, sunCol: 0xffdfb0, hemiInt: 0.78, sunPos: [-60, 72, 48] },
   { label: 'Klar Dag', bg: 0x7ba4cc, sunInt: 2.6, sunCol: 0xffffff, hemiInt: 1.0, sunPos: [-35, 95, 55] }
 ];
-document.getElementById('time-slider').oninput = (e) => {
+const timeSlider = document.getElementById('time-slider');
+timeSlider.oninput = (e) => {
   const p = timePresets[+e.target.value];
+  persistence.setSetting('timePreset', +e.target.value);
   document.getElementById('time-label').textContent = p.label;
   scene.background.setHex(p.bg); scene.fog.color.setHex(p.bg);
   sun.intensity = p.sunInt; sun.color.setHex(p.sunCol); sun.position.set(...p.sunPos); hemi.intensity = p.hemiInt;
@@ -890,7 +910,14 @@ window.addEventListener('resize', () => {
 });
 
 const climateClock = new THREE.Clock();
-loadBuilding(buildings[0], true);
+const savedTimePreset = persistence.getSetting('timePreset');
+if (Number.isInteger(savedTimePreset) && timePresets[savedTimePreset]) {
+  timeSlider.value = String(savedTimePreset);
+  timeSlider.dispatchEvent(new Event('input'));
+}
+syncHotspotToggle();
+const savedBuilding = buildings.find(b => b.id === persistence.getSetting('lastBuildingId'));
+loadBuilding(savedBuilding ?? buildings[0], true);
 function animate() {
   requestAnimationFrame(animate);
   const delta = climateClock.getDelta();

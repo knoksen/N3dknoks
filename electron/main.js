@@ -91,16 +91,30 @@ function createStaticServer(rootDirectory) {
   });
 }
 
-function listenOnAvailablePort(server) {
+// Fast port gir samme origin hver gang, slik at localStorage (notater og
+// innstillinger) blir med mellom økter. Er porten opptatt, brukes en ledig port.
+const PREFERRED_PORT = 47831;
+
+function listenOn(server, port) {
   return new Promise((resolve, reject) => {
     const handleError = error => reject(error);
     server.once('error', handleError);
-    server.listen(0, HOST, () => {
+    server.listen(port, HOST, () => {
       server.removeListener('error', handleError);
-      const { port } = server.address();
-      resolve(`http://${HOST}:${port}`);
+      const { port: actualPort } = server.address();
+      resolve(`http://${HOST}:${actualPort}`);
     });
   });
+}
+
+async function listenOnAvailablePort(server) {
+  try {
+    return await listenOn(server, PREFERRED_PORT);
+  } catch (error) {
+    if (error.code !== 'EADDRINUSE') throw error;
+    console.warn(`Port ${PREFERRED_PORT} er opptatt; bruker en ledig port (lokale data fra forrige økt er ikke tilgjengelige nå).`);
+    return listenOn(server, 0);
+  }
 }
 
 async function createWindow() {
