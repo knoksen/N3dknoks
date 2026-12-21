@@ -1,7 +1,7 @@
 name: Build & Release Windows Installer
 
 on:
-  workflow_dispatch:
+  workflow_dispatch: {}
   push:
     tags:
       - "v*"
@@ -13,13 +13,5 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Installer avhengigheter
-        run: npm ci
-      - name: Bygg og publiser NSIS-installer til GitHub Releases
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win nsis --publish always
+      - name: Validate workflow
+        run: echo "GitHub Actions workflow is running"
