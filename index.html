@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Norge i 3D – Detaljert Arkitektur & BIM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="drop-overlay">
+    <h2>Slipp .glb / .gltf-modellen her</h2>
+    <p>Lastes inn lokalt i nettleseren og sentreres automatisk.</p>
+  </div>
+
+  <div id="topbar">
+    <div class="brand-dot"></div>
+    <span>NORGE I 3D</span>
+    <label class="btn-upload" for="file-input">Åpne .glb / .gltf</label>
+    <input type="file" id="file-input" accept=".glb,.gltf" />
+    <button id="btn-interior">Gå inn i bygget</button>
+    <button id="btn-walk" aria-pressed="false" hidden>Gå rundt (WASD)</button>
+    <button id="btn-hotspots" class="active" aria-pressed="true">Hotspots: På</button>
+    <button id="btn-section-box" aria-pressed="false" aria-expanded="false">Snittplan</button>
+    <button id="btn-measure" aria-pressed="false">Mål (3D)</button>
+    <button id="btn-zen">Fullskjerm 3D</button>
+    <button id="btn-rotate">Auto-rotasjon</button>
+  </div>
+
+  <section id="section-controls" class="scene-control-panel" role="region" aria-label="Snittplan-kontroller" hidden>
+    <header class="scene-control-panel__header">
+      <strong>Snittplan</strong>
+      <button id="section-controls-close" type="button" aria-label="Lukk snittkontroller">×</button>
+    </header>
+    <div class="section-slider">
+      <label for="section-x">X-snitt <span>-100%</span></label>
+      <input id="section-x" type="range" min="-100" max="100" step="1" value="-100" />
+    </div>
+    <div class="section-slider">
+      <label for="section-y">Y-snitt <span>-100%</span></label>
+      <input id="section-y" type="range" min="-100" max="100" step="1" value="-100" />
+    </div>
+    <div class="section-slider">
+      <label for="section-z">Z-snitt <span>-100%</span></label>
+      <input id="section-z" type="range" min="-100" max="100" step="1" value="-100" />
+    </div>
+    <button id="section-reset" class="ctrl-btn" type="button">Nullstill snitt</button>
+  </section>
+
+  <div id="hotspot-tooltip" role="status" aria-live="polite"></div>
+  <div id="walk-help" hidden aria-live="polite">
+    <strong>Gå rundt</strong>
+    <span>WASD / piltaster · Flytt horisontalt</span>
+    <span>Mus · Se rundt</span>
+    <span>Bruk «Avslutt gå rundt» for å gå ut av modusen</span>
+  </div>
+  <section id="measure-card" class="measure-card" aria-live="polite" hidden>
+    <div>
+      <strong>3D-måling</strong>
+      <p id="measure-details">Klikk på modellen for å velge første punkt.</p>
+    </div>
+    <button id="measure-clear" class="ctrl-btn" type="button">Nullstill mål</button>
+  </section>
+
+  <div id="nav-panel" class="panel">
+    <div class="panel-title">Byggverk</div>
+    <p class="panel-sub">Detaljerte 3D-modeller, interiør og dra-og-slipp for egne <strong>.glb/.gltf</strong>-filer.</p>
+    <div class="b-list" id="building-list"></div>
+  </div>
+
+  <div id="info-panel" class="panel">
+    <div>
+      <span class="badge" id="b-tag">Trondheim • Gotikk</span>
+      <h2 id="b-title">Nidarosdomen</h2>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="overview">Oversikt</button>
+      <button class="tab-btn" data-tab="struct">Konstruksjon<br>&amp; Last</button>
+      <button class="tab-btn" data-tab="energy">Energi<br>&amp; Fysikk</button>
+      <button class="tab-btn" data-tab="research">Forskning<br>&amp; Framtid</button>
+      <button class="tab-btn" data-tab="documents">Tegninger</button>
+    </div>
+    <div class="tab-content" id="tab-content"></div>
+    <section id="roleplay-root" class="roleplay-panel" aria-label="Rollespill" hidden>
+      <div class="roleplay-panel__header">
+        <strong>Veien til Olavsskrinet</strong>
+        <button id="roleplay-bell" class="ctrl-btn" type="button">Ring kirkeklokke</button>
+      </div>
+      <label for="roleplay-role">Velg rolle</label>
+      <select id="roleplay-role"></select>
+      <p id="roleplay-dialogue" aria-live="polite"></p>
+      <div id="roleplay-choices" class="roleplay-choices"></div>
+      <small id="roleplay-status" role="status"></small>
+    </section>
+    <section id="bim-inspector" class="bim-inspector" aria-label="BIM-egenskaper" hidden>
+      <header class="bim-inspector__header">
+        <strong>BIM-egenskaper</strong>
+        <button id="bim-inspector-close" type="button" aria-label="Lukk BIM-egenskaper">×</button>
+      </header>
+      <dl>
+        <div><dt>Objektnavn</dt><dd data-bim-name></dd></div>
+        <div><dt>Materialnavn</dt><dd data-bim-material></dd></div>
+        <div><dt>Bounding Box (B × D × H)</dt><dd data-bim-dimensions></dd></div>
+      </dl>
+      <details>
+        <summary>userData / extras</summary>
+        <pre data-bim-properties></pre>
+      </details>
+    </section>
+    <div class="controls">
+      <div>
+        <div class="slider-label"><span>Lys &amp; Atmosfære</span><strong id="time-label">Kveldssol</strong></div>
+        <input type="range" id="time-slider" min="0" max="3" step="1" value="2" />
+      </div>
+      <div class="btn-row">
+        <button class="ctrl-btn" id="btn-audio">Stemningslyd</button>
+        <button class="ctrl-btn" id="btn-speak">Les fane høyt</button>
+      </div>
+      <button class="ctrl-btn" id="btn-reset">Nullstill kameravinkel</button>
+    </div>
+  </div>
+
+  <dialog id="document-preview" class="document-preview" aria-labelledby="document-preview-title">
+    <div class="document-preview__header">
+      <div>
+        <h2 id="document-preview-title">Forhåndsvisning</h2>
+        <p id="document-preview-meta"></p>
+      </div>
+      <button class="ctrl-btn" id="document-preview-close" type="button" aria-label="Lukk forhåndsvisning">Lukk</button>
+    </div>
+    <div id="document-preview-content" class="document-preview__content"></div>
+  </dialog>
+
+  <div id="hint">Dra og slipp .glb/.gltf her &nbsp;•&nbsp; Venstreklikk: Roter &nbsp;•&nbsp; Høyreklikk: Panorer &nbsp;•&nbsp; Scroll: Zoom</div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
