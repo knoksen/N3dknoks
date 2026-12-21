@@ -1,6 +1,6 @@
 {
   "name": "norge-i-3d",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Norge i 3D - Detaljert Arkitektur & BIM",
   "main": "electron/main.js",
   "scripts": {
@@ -33,7 +33,8 @@
       "package.json"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -48,6 +49,7 @@
         "owner": "knoksen",
         "repo": "N3dknoks"
       }
-    ]
+    ],
+    "icon": "build/icon.png"
   }
 }

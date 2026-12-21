@@ -3,3 +3,7 @@ dist/
 npm-debug.log*
 yarn-debug.log*
 .DS_Store
+release-*/
+bygg-*.ps1
+bygg-*.log
+bygg-*.cmd
